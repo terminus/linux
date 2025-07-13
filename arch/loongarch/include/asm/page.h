@@ -109,6 +109,7 @@ extern int __virt_addr_valid(volatile void *kaddr);
 
 #include <asm-generic/memory_model.h>
 #include <asm-generic/getorder.h>
+#include <asm-generic/page.h>
 
 #endif /* !__ASSEMBLER__ */
 

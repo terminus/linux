@@ -89,6 +89,7 @@ extern struct page *mem_map;
 #include <asm-generic/memory_model.h>
 
 #include <asm-generic/getorder.h>
+#include <asm-generic/page.h>
 
 #endif /* !__ASSEMBLY__ */
 
