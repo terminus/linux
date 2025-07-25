@@ -90,6 +90,7 @@ static inline void clear_pages(void *addr, u64 npages)
 			: "a" (0)
 			: "cc", "memory");
 }
+#define clear_pages clear_pages
 
 static inline void clear_page(void *addr)
 {
