@@ -207,6 +207,21 @@ static inline void clear_user_highpage(struct page *page, unsigned long vaddr)
 }
 #endif
 
+#ifndef clear_user_highpages
+static inline void clear_user_highpages(struct page *page, unsigned long vaddr,
+					unsigned int npages)
+{
+	if (!IS_ENABLED(CONFIG_HIGHMEM))
+		/*
+		 * We can assume contiguity.
+		 */
+		clear_user_pages(page_address(page), vaddr, page, npages);
+	else
+		for (int i = 0; i < npages; ++i)
+			clear_user_highpage(page+i, vaddr + i * PAGE_SIZE);
+}
+#endif
+
 #ifndef vma_alloc_zeroed_movable_folio
 /**
  * vma_alloc_zeroed_movable_folio - Allocate a zeroed page for a VMA.
@@ -241,12 +256,32 @@ static inline void clear_highpage(struct page *page)
 	kunmap_local(kaddr);
 }
 
+static inline void clear_highpages(struct page *page, unsigned int npages)
+{
+	if (!IS_ENABLED(CONFIG_HIGHMEM))
+		clear_pages(page, npages);
+	else
+		for (int i = 0; i < npages; ++i)
+			clear_highpage(page + i);
+}
+
 static inline void clear_highpage_kasan_tagged(struct page *page)
 {
 	void *kaddr = kmap_local_page(page);
 
 	clear_page(kasan_reset_tag(kaddr));
 	kunmap_local(kaddr);
+}
+
+static inline void clear_highpages_kasan_tagged(struct page *page, unsigned int npages)
+{
+
+	if (!IS_ENABLED(CONFIG_HIGHMEM))
+		clear_pages(kasan_reset_tag(page), npages);
+	else {
+		for (int i = 0; i < npages; ++i)
+			clear_highpage_kasan_tagged(page + i);
+	}
 }
 
 #ifndef __HAVE_ARCH_TAG_CLEAR_HIGHPAGE
