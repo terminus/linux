@@ -7034,68 +7034,33 @@ static inline int process_huge_page(
 	return 0;
 }
 
-#ifndef CONFIG_CLEAR_PAGE_EXTENT
-static void clear_gigantic_page(struct folio *folio, unsigned long addr_hint,
-				unsigned int nr_pages)
-{
-	unsigned long addr = ALIGN_DOWN(addr_hint, folio_size(folio));
-	int i;
-
-	might_sleep();
-	for (i = 0; i < nr_pages; i++) {
-		cond_resched();
-		clear_user_highpage(folio_page(folio, i), addr + i * PAGE_SIZE);
-	}
-}
-
-static int clear_subpage(unsigned long addr, int idx, void *arg)
-{
-	struct folio *folio = arg;
-
-	clear_user_highpage(folio_page(folio, idx), addr);
-	return 0;
-}
-
-/**
- * folio_zero_user - Zero a folio which will be mapped to userspace.
- * @folio: The folio to zero.
- * @addr_hint: The address accessed by the user or the base address.
+/*
+ * Clear a contiguous set of pages chunking them up when running under
+ * non preemptible models
  *
- * folio_zero_user() uses clear_gigantic_page() or process_huge_page() to
- * do page-at-a-time zeroing because it needs to handle CONFIG_HIGHMEM.
  */
-void folio_zero_user(struct folio *folio, unsigned long addr_hint)
+static void clear_contig_highpages(struct page *page, unsigned long addr, unsigned int npages)
 {
-	unsigned int nr_pages = folio_nr_pages(folio);
-
-	if (unlikely(nr_pages > MAX_ORDER_NR_PAGES))
-		clear_gigantic_page(folio, addr_hint, nr_pages);
-	else
-		process_huge_page(addr_hint, nr_pages, clear_subpage, folio);
-}
-
-#else /* CONFIG_CLEAR_PAGE_EXTENT */
-
-static void clear_pages_resched(void *addr, int npages)
-{
-	int i, remaining;
+	unsigned int i, sidx, remaining;
 
 	if (preempt_model_preemptible()) {
-		clear_pages(addr, npages);
+		clear_user_highpages(page, addr, npages);
 		goto out;
 	}
 
-	for (i = 0; i < npages/ARCH_CLEAR_PAGE_EXTENT; i++) {
-		clear_pages(addr + i * ARCH_CLEAR_PAGE_EXTENT * PAGE_SIZE,
-			    ARCH_CLEAR_PAGE_EXTENT);
+	for (i = 0; i < npages/PAGE_CONTIG_NR; i++) {
+		sidx = i * PAGE_CONTIG_NR;
+		clear_user_highpages(nth_page(page, sidx),
+				     addr + sidx * PAGE_SIZE, PAGE_CONTIG_NR);
 		cond_resched();
 	}
 
-	remaining = npages % ARCH_CLEAR_PAGE_EXTENT;
+	sidx = i * PAGE_CONTIG_NR;
+	remaining = npages - sidx;
 
 	if (remaining)
-		clear_pages(addr + i * ARCH_CLEAR_PAGE_EXTENT * PAGE_SHIFT,
-			    remaining);
+		clear_user_highpages(nth_page(page, sidx),
+				     addr + sidx * PAGE_SIZE, remaining);
 out:
 	cond_resched();
 }
@@ -7126,7 +7091,8 @@ void folio_zero_user(struct folio *folio, unsigned long addr_hint)
 	int i;
 
 	if (folio_nr_pages(folio) > MAX_ORDER_NR_PAGES) {
-		clear_pages_resched(page_address(folio_page(folio, 0)), folio_nr_pages(folio));
+		clear_contig_highpages(folio_page(folio, 0),
+					base_addr, folio_nr_pages(folio));
 		return;
 	}
 
