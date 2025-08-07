@@ -7120,7 +7120,6 @@ void folio_zero_user(struct folio *folio, unsigned long addr_hint)
 			clear_contig_highpages(page, addr, npages);
 	}
 }
-#endif /* CONFIG_CLEAR_PAGE_EXTENT */
 
 static int copy_user_gigantic_page(struct folio *dst, struct folio *src,
 				   unsigned long addr_hint,
