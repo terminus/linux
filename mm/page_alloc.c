@@ -52,6 +52,7 @@
 #include <linux/lockdep.h>
 #include <linux/psi.h>
 #include <linux/khugepaged.h>
+#include <linux/debugfs.h>
 #include <linux/delayacct.h>
 #include <linux/cacheinfo.h>
 #include <linux/pgalloc_tag.h>
@@ -1074,9 +1075,68 @@ static inline bool should_skip_kasan_poison(struct page *page)
 	return page_kasan_tag(page) == KASAN_TAG_KERNEL;
 }
 
+#define MAX_NUMPAGES_ORDER 30
+DEFINE_PER_CPU(u64, numpages_tree[MAX_NUMPAGES_ORDER+1]);
+
+static void account_numpages(unsigned int numpages) {
+	int order = ilog2(numpages);
+
+	if (order > MAX_NUMPAGES_ORDER)
+		order = MAX_PAGE_ORDER;
+
+	this_cpu_inc(numpages_tree[order]);
+}
+
+static int emit_read(void *data, u64 *val)
+{
+	u64 order = (u64)(unsigned long) data;
+	u64 out = 0;
+	int i;
+
+	for_each_possible_cpu(i)  {
+		u64 *v = per_cpu_ptr(&numpages_tree[order], i);
+		out += *v;
+	}
+
+	*val = out;
+	return 0;
+}
+
+static int emit_write(void *data, u64 val)
+{
+	u64 order = (u64) data;
+	int i;
+	for_each_possible_cpu(i) {
+		u64 *v = per_cpu_ptr(&numpages_tree[order], i);
+		*v = 0;
+	}
+
+	return 0;
+}
+
+DEFINE_DEBUGFS_ATTRIBUTE(emit_fops, emit_read, emit_write, "%llu\n");
+
+static int account_create(void)
+{
+	struct dentry *dir;
+	char name[32];
+
+	dir = debugfs_create_dir("initpg", NULL);
+
+	for (u64 i = 0; i <= MAX_NUMPAGES_ORDER; i++) {
+		sprintf(name, "ord%03llu\n", i);
+		debugfs_create_file(name, 0644, dir, (void *)i, &emit_fops);
+	}
+	return 0;
+
+}
+postcore_initcall(account_create);
+
+DEFINE_STATIC_KEY_TRUE(init_pages_baseline);
+
 static void kernel_init_pages(struct page *page, int numpages)
 {
-	int i;
+	account_numpages(numpages);
 
 	/* s390's use of memset() could override KASAN redzones. */
 	kasan_disable_current();
