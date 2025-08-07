@@ -1080,8 +1080,12 @@ static void kernel_init_pages(struct page *page, int numpages)
 
 	/* s390's use of memset() could override KASAN redzones. */
 	kasan_disable_current();
-	for (i = 0; i < numpages; i++)
-		clear_highpage_kasan_tagged(page + i);
+
+	if (static_branch_unlikely(&init_pages_baseline))
+		for (int i = 0; i < numpages; ++i)
+			clear_highpage_kasan_tagged(page + i);
+	else
+		clear_highpages_kasan_tagged(page, numpages);
 	kasan_enable_current();
 }
 
