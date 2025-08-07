@@ -45,7 +45,7 @@ extern unsigned long __phys_addr_symbol(unsigned long);
  * to pages worth 8MB. With a clearing BW of ~10GBps, this should result
  * in a worst case scheduling latency of ~1ms.
  */
-#define ARCH_CLEAR_PAGE_EXTENT (8 << (20 - PAGE_SHIFT))
+#define ARCH_PAGE_CONTIG_NR (8 << (20 - PAGE_SHIFT))
 
 void memzero_page_aligned_unrolled(void *addr, u64 len);
 
