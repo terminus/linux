@@ -204,8 +204,8 @@ static inline void invalidate_kernel_vmap_range(void *vaddr, int size)
  * @vaddr: the address of the user mapping
  * @page: the page
  *
- * The sole user of clear_user_page() is clear_user_highpage().
- * Define it if the arch does not and only if needed.
+ * The sole user of clear_user_page() is the generic clear_user_highpage()
+ * below. Define it if the arch does not, and only if needed.
  */
 static inline void clear_user_page(void *addr, unsigned long vaddr, struct page *page)
 {
@@ -222,6 +222,35 @@ static inline void clear_user_highpage(struct page *page, unsigned long vaddr)
 	kunmap_local(addr);
 }
 #endif
+
+/**
+ * clear_user_pages() - clear a page range to be mapped to user space
+ * @addr: start address
+ * @vaddr: start address of the user mapping
+ * @page: start page
+ * @npages: number of pages
+ *
+ * Assumes that the region (@addr, +@npages) has been validated
+ * already so this does no exception handling.
+ */
+static inline void clear_user_pages(void *addr, unsigned long vaddr,
+		struct page *page, unsigned int npages)
+{
+#ifdef clear_user_page
+	do {
+		clear_user_page(addr, vaddr, page);
+		addr += PAGE_SIZE;
+		vaddr += PAGE_SIZE;
+		page++;
+	} while (--npages);
+#else
+	/*
+	 * Prefer clear_pages() to allow for architectural optimizations
+	 * when operations on contiguous page ranges.
+	 */
+	clear_pages(addr, npages);
+#endif
+}
 
 #ifndef vma_alloc_zeroed_movable_folio
 /**
