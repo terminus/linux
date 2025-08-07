@@ -229,6 +229,9 @@ static inline void clear_user_page(void *addr, unsigned long vaddr, struct page 
  *
  * If the architecture provides a clear_user_page(), we use that;
  * otherwise assume that we can use clear_pages().
+ *
+ * Note that some architectures do not provide a clear_user_page()
+ * but do provide clear_user_highpage().
  */
 static inline void clear_user_pages(void *addr, unsigned long vaddr,
 		struct page *page, unsigned int npages)
@@ -293,11 +296,9 @@ static inline void clear_user_highpages(struct page *page, unsigned long vaddr,
 		page++;
 	} while (--npages);
 #else
-	do {
-		clear_user_page(page_address(page), vaddr, page);
-		vaddr += PAGE_SIZE;
-		page++;
-	} while (--npages);
+
+	clear_user_pages(page_address(page), vaddr, page, npages);
+
 #endif
 }
 
