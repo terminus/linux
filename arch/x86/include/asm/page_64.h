@@ -75,7 +75,7 @@ void memzero_page_aligned_unrolled(void *addr, u64 len);
  *
  * Does absolutely no exception handling.
  */
-static inline void clear_pages(void *addr, u64 npages)
+static inline void clear_pages(void *addr, unsigned int npages)
 {
 	u64 len = npages * PAGE_SIZE;
 	/*
