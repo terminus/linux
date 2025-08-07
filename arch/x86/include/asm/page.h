@@ -22,10 +22,17 @@ struct page;
 extern struct range pfn_mapped[];
 extern int nr_pfn_mapped;
 
+static inline void clear_user_pages(void *page, unsigned long vaddr,
+				    struct page *pg, unsigned int npages)
+{
+	clear_pages(page, npages);
+}
+#define clear_user_pages  clear_user_pages
+
 static inline void clear_user_page(void *page, unsigned long vaddr,
 				   struct page *pg)
 {
-	clear_page(page);
+	clear_user_pages(page, vaddr, pg, 1);
 }
 
 static inline void copy_user_page(void *to, void *from, unsigned long vaddr,
