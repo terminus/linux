@@ -7112,10 +7112,12 @@ void folio_zero_user(struct folio *folio, unsigned long addr_hint)
 			    pg.end);
 
 	for (i = 0; i <= 2; i++) {
-		int npages = range_len(&r[i]);
+		unsigned int npages = range_len(&r[i]);
+		struct page *page = folio_page(folio, r[i].start);
+		unsigned long addr = base_addr + folio_page_idx(folio, page) * PAGE_SIZE;
 
 		if (npages > 0)
-			clear_pages_resched(page_address(folio_page(folio, r[i].start)), npages);
+			clear_contig_highpages(page, addr, npages);
 	}
 }
 #endif /* CONFIG_CLEAR_PAGE_EXTENT */
