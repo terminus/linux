@@ -12,6 +12,7 @@
 #include <linux/kasan-checks.h>
 
 #include <asm/alternative-macros.h>
+#include <asm/vdso/processor.h>
 
 #define __nops(n)	".rept	" #n "\nnop\n.endr\n"
 #define nops(n)		asm volatile(__nops(n))
@@ -218,6 +219,25 @@ do {									\
 	}								\
 	(typeof(*ptr))VAL;						\
 })
+
+/* Re-declared here to avoid include dependency. */
+extern bool arch_timer_evtstrm_available(void);
+
+/*
+ * cpu_poll_relax(), uses a waiting implementation
+ * __cmpwait_relaxed[_timeout]() to wait for the ptr state to change.
+ *
+ * So allow smp_cond_load_*_timeout() to do the time check for each
+ * iteration.
+ */
+#define SMP_TIMEOUT_POLL_COUNT	1
+
+#define cpu_poll_relax(ptr, val, timeout_ns) do {			\
+	if (arch_timer_evtstrm_available())				\
+		__cmpwait_relaxed(ptr, val);				\
+	else								\
+		cpu_relax();						\
+} while (0)
 
 #include <asm-generic/barrier.h>
 
