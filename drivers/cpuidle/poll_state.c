@@ -18,7 +18,7 @@ static int __cpuidle poll_idle(struct cpuidle_device *dev,
 		bool nr_set;
 
 		time_limit_ns = cpuidle_poll_time(drv, dev);
-		nr_set = tif_need_resched_wait(cpuidle_poll_time(drv, dev));
+		nr_set = tif_need_resched_relaxed_wait(cpuidle_poll_time(drv, dev));
 		dev->poll_time_limit = !nr_set;
 	}
 	raw_local_irq_disable();
