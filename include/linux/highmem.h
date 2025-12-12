@@ -287,8 +287,8 @@ static inline void clear_user_highpages(struct page *page, unsigned long vaddr,
 	 * An architecture defined clear_user_highpage() implies special
 	 * handling is needed (ex. see arch/sh where we need flushing magic).
 	 *
-	 * So clear via clear_user_highpage() (architecture specific or
-	 * generic) if one is defined or if we CONFIG_HIGHMEM is enabled.
+	 * So clear via the architectural clear_user_highpage() or the generic
+	 * clear_user_highpage() above.
 	 */
 	do {
 		clear_user_highpage(page, vaddr);
@@ -297,6 +297,7 @@ static inline void clear_user_highpages(struct page *page, unsigned long vaddr,
 	} while (--npages);
 #else
 
+	/* Only called with !CONFIG_HIGHMEM && !defined(clear_user_highpage). */
 	clear_user_pages(page_address(page), vaddr, page, npages);
 
 #endif
