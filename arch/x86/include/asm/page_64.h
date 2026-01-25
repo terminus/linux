@@ -48,7 +48,7 @@ static inline unsigned long __phys_addr_symbol(unsigned long x)
 
 #define __phys_reloc_hide(x)	(x)
 
-void __clear_pages_unrolled(void *page);
+void __clear_pages_unrolled(void *page, u64 length);
 KCFI_REFERENCE(__clear_pages_unrolled);
 
 /**
