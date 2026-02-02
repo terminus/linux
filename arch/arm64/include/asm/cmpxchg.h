@@ -212,9 +212,9 @@ __CMPXCHG_GEN(_mb)
 /* Re-declared here to avoid include dependency. */
 extern u64 (*arch_timer_read_counter)(void);
 
-#define __CMPWAIT_CASE(w, sfx, sz)						\
-static inline void __cmpwait_case_##sz(volatile void *ptr,			\
-				       unsigned long val,			\
+#define __CMPWAIT_CASE(w, sfx, sz)					\
+static inline void __cmpwait_case_##sz(volatile void *ptr,		\
+				       unsigned long val,		\
 				       u64 __maybe_unused timeout_ns)	\
 {									\
 	unsigned long tmp;						\
@@ -238,7 +238,7 @@ __CMPWAIT_CASE( ,  , 64);
 
 #undef __CMPWAIT_CASE
 
-#define __CMPWAIT_CASE(w, sfx, sz)					\
+#define __CMPWAIT_TIMEOUT_CASE(w, sfx, sz)				\
 static inline void __cmpwait_case_timeout_##sz(volatile void *ptr,	\
 					       unsigned long val,	\
 					       u64 timeout_ns)		\
@@ -258,32 +258,32 @@ static inline void __cmpwait_case_timeout_##sz(volatile void *ptr,	\
 	: [val] "r" (val), [ecycles] "r" (ecycles));			\
 }
 
-__CMPWAIT_CASE(w, b, 8);
-__CMPWAIT_CASE(w, h, 16);
-__CMPWAIT_CASE(w,  , 32);
-__CMPWAIT_CASE( ,  , 64);
+__CMPWAIT_TIMEOUT_CASE(w, b, 8);
+__CMPWAIT_TIMEOUT_CASE(w, h, 16);
+__CMPWAIT_TIMEOUT_CASE(w,  , 32);
+__CMPWAIT_TIMEOUT_CASE( ,  , 64);
 
-#undef __CMPWAIT_CASE
+#undef __CMPWAIT_TIMEOUT_CASE
 
-#define __CMPWAIT_TIMEOUT_GEN(timeout, sfx)				\
+#define __CMPWAIT_GEN(timeout, sfx)					\
 static __always_inline void __cmpwait##timeout##sfx(volatile void *ptr,	\
-				  unsigned long val,			\
-				  u64 timeout_ns,			\
-				  int size)				\
+						    unsigned long val,	\
+						    u64 timeout_ns,	\
+						    int size)		\
 {									\
 	switch (size) {							\
 	case 1:								\
 		return __cmpwait_case##timeout##sfx##_8(ptr, (u8)val,	\
-					       timeout_ns);		\
+							timeout_ns);	\
 	case 2:								\
 		return __cmpwait_case##timeout##sfx##_16(ptr, (u16)val,	\
-					       timeout_ns);		\
+							 timeout_ns);	\
 	case 4:								\
 		return __cmpwait_case##timeout##sfx##_32(ptr, val,	\
-					       timeout_ns);		\
+							 timeout_ns);	\
 	case 8:								\
 		return __cmpwait_case##timeout##sfx##_64(ptr, val,	\
-					       timeout_ns);		\
+							 timeout_ns);	\
 	default:							\
 		BUILD_BUG();						\
 	}								\
@@ -291,10 +291,10 @@ static __always_inline void __cmpwait##timeout##sfx(volatile void *ptr,	\
 	unreachable();							\
 }
 
-__CMPWAIT_TIMEOUT_GEN(        , )
-__CMPWAIT_TIMEOUT_GEN(_timeout, )
+__CMPWAIT_GEN(        , )
+__CMPWAIT_GEN(_timeout, )
 
-#undef __CMPWAIT_TIMEOUT_GEN
+#undef __CMPWAIT_GEN
 
 #define __cmpwait_relaxed_timeout(ptr, val, timeout_ns)			\
 	__cmpwait_timeout((ptr), (unsigned long)(val), timeout_ns, sizeof(*(ptr)))
