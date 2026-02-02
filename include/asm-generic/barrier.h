@@ -312,6 +312,11 @@ do {									\
  *
  * In sum, expect timeout overshoot when we return due to expiration of
  * the timeout.
+ *
+ * Platforms with ARCH_HAS_OPTIMIZED_POLL indicate availability of a
+ * cpu_poll_relax() that's cheaper (low-power) than spin-waiting. This
+ * might be relevant for callers which expect to wait for prolonged
+ * durations.
  */
 #ifndef smp_cond_load_relaxed_timeout
 #define smp_cond_load_relaxed_timeout(ptr, cond_expr,			\
