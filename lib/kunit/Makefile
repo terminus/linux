@@ -29,3 +29,4 @@ obj-$(CONFIG_KUNIT_TEST) +=		assert_test.o
 endif
 
 obj-$(CONFIG_KUNIT_EXAMPLE_TEST) +=	kunit-example-test.o
+obj-$(CONFIG_KUNIT_BARRIER_TIMEOUT_TEST) += barrier-timeout-test.o
