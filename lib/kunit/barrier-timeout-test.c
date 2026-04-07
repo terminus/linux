@@ -32,7 +32,25 @@ static s64 basic_clock(struct clock_state *clk)
 	return clk->end_time;
 }
 
-static void test_smp_cond_relaxed_timeout(struct kunit *test, bool succeeds)
+static void update_flags(void)
+{
+	WRITE_ONCE(flag, TEST_FLAG_VAL);
+}
+
+static s64 mock_clock(struct clock_state *clk)
+{
+	s64 clk_mid = clk->start_time + (TIMEOUT_MSEC * NSEC_PER_MSEC)/2;
+
+	clk->end_time = local_clock();
+	if (clk->end_time >= clk_mid)
+		update_flags();
+	return clk->end_time;
+}
+
+typedef s64 (*clkfn_t)(struct clock_state *);
+
+static void test_smp_cond_relaxed_timeout(struct kunit *test,
+					  clkfn_t clock, bool succeeds)
 {
 	struct clock_state clk = {
 		.start_time = local_clock(),
@@ -43,7 +61,7 @@ static void test_smp_cond_relaxed_timeout(struct kunit *test, bool succeeds)
 
 	result = smp_cond_load_relaxed_timeout(&flag,
 					       (VAL & TEST_FLAG_VAL),
-					       basic_clock(&clk),
+					       clock(&clk),
 					       timeout_ns);
 
 	runtime = clk.end_time - clk.start_time;
@@ -56,10 +74,10 @@ static int smp_cond_threadfn(void *data)
 	udelay(TIMEOUT_MSEC * USEC_PER_MSEC / 4);
 
 	/*
-	 * WRITE_ONCE after a delay to give smp_cond_relaxed_timeout()
+	 * Update flags after a delay to give smp_cond_relaxed_timeout()
 	 * time to get started.
 	 */
-	WRITE_ONCE(flag, TEST_FLAG_VAL);
+	update_flags();
 	return 0;
 }
 
@@ -72,18 +90,25 @@ static void smp_cond_relaxed_timeout_succeeds(struct kunit *test)
 	task = kthread_run(smp_cond_threadfn, &flag, "smp_cond_thread");
 
 	KUNIT_ASSERT_NOT_ERR_OR_NULL(test, task);
-	test_smp_cond_relaxed_timeout(test, true);
+	test_smp_cond_relaxed_timeout(test, &basic_clock, true);
 
 	kthread_stop(task);
+}
+
+static void smp_cond_relaxed_timeout_mocked(struct kunit *test)
+{
+	flag = 0;
+	test_smp_cond_relaxed_timeout(test, &mock_clock, true);
 }
 
 static void smp_cond_relaxed_timeout_expires(struct kunit *test)
 {
 	flag = 0;
-	test_smp_cond_relaxed_timeout(test, false);
+	test_smp_cond_relaxed_timeout(test, &basic_clock, false);
 }
 
 static struct kunit_case barrier_timeout_test_cases[] = {
+	KUNIT_CASE(smp_cond_relaxed_timeout_mocked),
 	KUNIT_CASE(smp_cond_relaxed_timeout_succeeds),
 	KUNIT_CASE(smp_cond_relaxed_timeout_expires),
 	{}
